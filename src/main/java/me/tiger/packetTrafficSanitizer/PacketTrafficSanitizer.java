@@ -14,31 +14,43 @@ import java.util.UUID;
 public class PacketTrafficSanitizer extends JavaPlugin implements Listener {
 
     private final Map<UUID, Integer> packetCount = new HashMap<>();
-    private final int MAX_PPS = 200;
+    private DiscordNotifier discord;
+    private int maxPps;
 
     @Override
     public void onEnable() {
+        // 1. Initialize Configuration
         saveDefaultConfig();
+        this.maxPps = getConfig().getInt("discord.alert-threshold", 250);
+
+        // 2. Setup Discord Webhook if enabled
+        String webhookUrl = getConfig().getString("discord.webhook-url");
+        if (getConfig().getBoolean("discord.enabled") && webhookUrl != null && !webhookUrl.isEmpty()) {
+            this.discord = new DiscordNotifier(webhookUrl);
+        }
+
+        // 3. Register Events & Async Cleanup Task
         getServer().getPluginManager().registerEvents(this, this);
 
-        // Reset the "Packet Per Second" (PPS) counters every 20 ticks
+        // Resets the PPS map every 1 second (20 ticks) asynchronously
         getServer().getScheduler().runTaskTimerAsynchronously(this, packetCount::clear, 20L, 20L);
 
-        getLogger().info("PacketTrafficSanitizer v1.0.0 initialized in package me.tiger.packetTrafficSanitizer");
+        getLogger().info("PacketTrafficSanitizer v1.0.0 (Secure Edition) Enabled.");
     }
 
     /**
-     * Logic for handling the incoming stream.
-     * In a production environment, this would be hooked into ProtocolLib or NMS.
+     * Logic for processing packet frequency.
+     * Call this method from your Packet Listener (NMS/ProtocolLib).
      */
     public void processPacketEntry(Player player) {
         UUID id = player.getUniqueId();
         int current = packetCount.getOrDefault(id, 0) + 1;
 
-        if (current > MAX_PPS) {
-            // Mitigation: The packet is "Sanitized" (dropped or flagged)
-            getLogger().warning("NETWORK ALERT: " + player.getName() + " reached packet threshold (" + current + " PPS)");
+        // Trigger Discord Alert exactly when the threshold is hit
+        if (current == maxPps && discord != null) {
+            discord.sendPacketAlert(player.getName(), current);
         }
+
         packetCount.put(id, current);
     }
 
@@ -50,5 +62,12 @@ public class PacketTrafficSanitizer extends JavaPlugin implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         packetCount.remove(e.getPlayer().getUniqueId());
+    }
+
+    @Override
+    public void onDisable() {
+        if (discord != null) {
+            discord.shutdown();
+        }
     }
 }
