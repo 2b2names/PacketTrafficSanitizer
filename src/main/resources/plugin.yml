@@ -1,0 +1,5 @@
+name: PacketTrafficSanitizer
+version: '1.0.0'
+main: me.tiger.packetTrafficSanitizer.PacketTrafficSanitizer
+api-version: '1.21'
+authors: [ 2b2t_names, uap development ]

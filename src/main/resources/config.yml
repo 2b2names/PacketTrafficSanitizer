@@ -1,0 +1,5 @@
+discord:
+  enabled: true
+  webhook-url: "https://discord.com/api/webhooks/YOUR_ID/YOUR_TOKEN"
+  alert-threshold: 250 # PPS threshold to trigger a Discord alert
+  server-name: ""
